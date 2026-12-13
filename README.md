@@ -1,382 +1,193 @@
-# E-Charge Hub - Electric Vehicle Charging Station Management System
+# E-Charge Hub
 
-A comprehensive full-stack application for managing electric vehicle charging stations with real-time monitoring, interactive maps, and user authentication.
+> [!IMPORTANT]
+> **Project Status — Discontinued / No Longer Hosted:**
+> E-Charge Hub's hosted web application and backend API have been permanently shut down (`https://e-charge-hub.vercel.app` and `https://e-charge-hub.onrender.com` are offline). This repository is maintained with updated dependencies (`Mongoose 9`, patched `Vite 6`, updated TypeScript tooling) and Node.js engine alignment for local reference only.
+
+Full-stack electric vehicle charging station management and discovery platform built with Vue 3, TypeScript, Pinia, Leaflet, Express 5, and MongoDB. Users can browse charging stations on interactive OpenStreetMap layers, search locations via Nominatim, filter by connector and power output, and manage stations they own.
+
+---
 
 ## Table of Contents
 
-- [Overview](#overview)
+- [Architecture](#architecture)
 - [Features](#features)
 - [Technology Stack](#technology-stack)
-- [Architecture](#architecture)
 - [Prerequisites](#prerequisites)
-- [Installation](#installation)
-- [Configuration](#configuration)
-- [API Documentation](#api-documentation)
-- [Usage](#usage)
-- [Deployment](#deployment)
-- [Contributing](#contributing)
+- [Configuration and Environment Variables](#configuration-and-environment-variables)
+- [Build and Run Locally](#build-and-run-locally)
+- [API Reference](#api-reference)
+- [Screenshots](#screenshots)
 - [License](#license)
 
-## Overview
-
-E-Charge Hub is a modern web application designed to streamline the management of electric vehicle charging stations. The platform provides administrators with tools to monitor, manage, and analyze charging infrastructure while offering users an intuitive interface to locate and interact with charging stations.
-
-### Key Capabilities
-
-- **Station Management**: Complete CRUD operations for charging stations
-- **User Authentication**: Secure JWT-based authentication system
-- **Interactive Maps**: Real-time visualization of charging stations using OpenStreetMap
-- **Advanced Filtering**: Multi-parameter filtering and search functionality
-- **Responsive Design**: Mobile-first approach with cross-device compatibility
-- **Real-time Updates**: Live status monitoring and updates
-
-## Features
-
-### Backend Features
-
-- RESTful API architecture with Express.js
-- JWT-based authentication and authorization
-- MongoDB integration with Mongoose ODM
-- Input validation and sanitization
-- Error handling and logging
-- CORS configuration for cross-origin requests
-- Environment-based configuration management
-
-### Frontend Features
-
-- Modern Vue.js 3 with Composition API
-- TypeScript integration for type safety
-- Responsive UI with custom CSS variables
-- Interactive maps with Leaflet.js
-- Real-time search and filtering
-- Form validation and error handling
-- Toast notifications for user feedback
-- Progressive Web App (PWA) capabilities
-
-## Technology Stack
-
-### Backend
-- **Runtime**: Node.js 18+
-- **Framework**: Express.js 4.x
-- **Database**: MongoDB with Mongoose ODM
-- **Authentication**: JSON Web Tokens (JWT)
-- **Validation**: Express Validator
-- **Security**: Helmet, CORS, bcryptjs
-- **Development**: Nodemon, TypeScript
-
-### Frontend
-- **Framework**: Vue.js 3 with Composition API
-- **Language**: TypeScript
-- **Build Tool**: Vite
-- **State Management**: Pinia
-- **HTTP Client**: Axios
-- **Maps**: Leaflet.js with Vue-Leaflet
-- **Icons**: Lucide Vue
-- **Notifications**: Vue3-Toastify
-
-### DevOps & Deployment
-- **Version Control**: Git with GitHub
-- **CI/CD**: GitHub Actions
-- **Frontend Hosting**: Vercel
-- **Backend Hosting**: Render
-- **Database**: MongoDB Atlas
-- **Environment Management**: dotenv
+---
 
 ## Architecture
 
+E-Charge Hub splits a Vue 3 Composition API single-page application (`frontend/`) from an Express 5 + Mongoose REST API (`backend/`). Authenticated session state uses HTTP-only `token` JWT cookies validated on protected station and user endpoints.
+
+```mermaid
+flowchart LR
+    Browser["Vue 3 + Pinia + Leaflet SPA (frontend/)"] -->|"Axios + HTTP-Only JWT Cookie (/api/*)"| Express["Express 5 API (backend/)"]
+    Express -->|"CORS + protect Middleware"| Controllers["Auth & ChargingStation Controllers"]
+    Controllers -->|"Mongoose ODM"| Mongo[("MongoDB")]
+    Browser -->|"Nominatim + OSM Tiles"| OSM["OpenStreetMap Services"]
 ```
-┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
-│   Frontend      │    │   Backend       │    │   Database      │
-│   (Vue.js)      │◄──►│   (Express.js)  │◄──►│   (MongoDB)     │
-│                 │    │                 │    │                 │
-│ - Components    │    │ - REST APIs     │    │ - Collections   │
-│ - Composables   │    │ - Middleware    │    │ - Indexes       │
-│ - Services      │    │ - Controllers   │    │ - Validation    │
-│ - Stores        │    │ - Models        │    │                 │
-└─────────────────┘    └─────────────────┘    └─────────────────┘
-```
+
+---
+
+## Features
+
+- **Interactive Map Explorer**: Renders OpenStreetMap tiles via Leaflet (`@vue-leaflet/vue-leaflet`) with color-coded station markers (`Active`, `Maintenance`, `Inactive`), Nominatim place autocomplete, and geolocation centering.
+- **Station CRUD and Ownership Guards**: Create, update, filter (`search`, `status`, `powerOutput`, `connectorType`, coordinate bounds), paginate, and delete charging stations with owner-scoped authorization checks.
+- **Authenticated User Dashboard**: View account metrics and manage personally created charging stations from `/profile`.
+
+---
+
+## Technology Stack
+
+| Layer | Technologies |
+| :--- | :--- |
+| Frontend (`frontend/`) | Vue 3.5, TypeScript 5.8, Vite 6, Pinia 3, Vue Router 4, Axios, Leaflet (`@vue-leaflet/vue-leaflet`), Lucide Vue Next, `vue3-toastify` |
+| Backend (`backend/`) | Node.js, Express 5, TypeScript 5.9, Mongoose 9, `jsonwebtoken`, `bcryptjs`, `cookie-parser`, `cors`, `dotenv` |
+
+---
 
 ## Prerequisites
 
-Before running this application, ensure you have the following installed:
+- **Node.js**: Version `20.0.0` or higher (`engines.node >= 20.0.0`).
+- **npm**: Version `10+`.
+- **MongoDB**: Local MongoDB server or MongoDB Atlas cluster.
 
-- **Node.js**: Version 18.0 or higher
-- **npm**: Version 8.0 or higher (comes with Node.js)
-- **MongoDB**: Local installation or MongoDB Atlas account
-- **Git**: For version control
+---
 
-## Installation
+## Configuration and Environment Variables
 
-### 1. Clone the Repository
+Copy the example templates before running locally:
 
 ```bash
-git clone https://github.com/devendrasuryavanshi/E-Charge-Hub.git
-cd E-Charge-Hub
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env.local
 ```
 
-### 2. Backend Setup
+### Backend Environment (`backend/.env`)
+
+| Variable | Required | Default | Description |
+| :--- | :---: | :--- | :--- |
+| `NODE_ENV` | Optional | `development` | Runtime environment (`development` or `production`). |
+| `PORT` | Optional | `5000` | Express server port. |
+| `MONGODB_URI` | Yes | - | MongoDB connection string. |
+| `JWT_SECRET` | Yes | - | Secret for signing and verifying JWT cookies. |
+| `CLIENT_URL` | Optional | `http://localhost:5173` | Allowed CORS frontend origin. |
+| `SERVER_URL` | Optional | `""` | Optional public URL for production keep-alive ping. |
+
+### Frontend Environment (`frontend/.env.local`)
+
+| Variable | Required | Default | Description |
+| :--- | :---: | :--- | :--- |
+| `VITE_API_URL` | Optional | `http://localhost:5000/api` | Backend `/api` base URL. |
+| `VITE_CLIENT_URL` | Optional | `window.location.origin` | Optional canonical frontend origin. |
+
+---
+
+## Build and Run Locally
 
 ```bash
-# Navigate to backend directory
+# Backend install & build
 cd backend
-
-# Install dependencies
 npm install
+npm run build
 
-# Create environment file
-cp .env.example .env
-
-# Configure environment variables (see Configuration section)
-nano .env
-```
-
-### 3. Frontend Setup
-
-```bash
-# Navigate to frontend directory
+# Frontend install, type-check & build
 cd ../frontend
-
-# Install dependencies
 npm install
-
-# Create environment file
-cp .env.example .env.local
-
-# Configure environment variables
-nano .env.local
+npm run build
 ```
 
-## Configuration
-
-### Backend Environment Variables
-
-Create a `.env` file in the backend directory:
-
-```env
-# Server Configuration
-NODE_ENV=development
-PORT=3000
-
-# Database Configuration
-MONGODB_URI=mongodb://localhost:27017/echarge-hub
-# For MongoDB Atlas:
-# MONGODB_URI=mongodb+srv://username:password@cluster.mongodb.net/echarge-hub
-
-# JWT Configuration
-JWT_SECRET=your-super-secret-jwt-key-here
-JWT_EXPIRES_IN=7d
-
-# CORS Configuration
-CLIENT_URL=http://localhost:5173
-```
-
-### Frontend Environment Variables
-
-Create a `.env.local` file in the frontend directory:
-
-```env
-# API Configuration
-VUE_APP_SERVER_URL=http://localhost:3000
-```
-
-### Database Setup
-
-#### MongoDB Atlas (Recommended)
-
-1. Create account at [MongoDB Atlas](https://www.mongodb.com/atlas)
-2. Create a new cluster
-3. Configure network access (add your IP)
-4. Create database user
-5. Get connection string and update `MONGODB_URI`
-
-## API Documentation
-
-### Authentication Endpoints
-
-| Method | Endpoint | Description | Authentication |
-|--------|----------|-------------|----------------|
-| POST | `/api/auth/register` | User registration | None |
-| POST | `/api/auth/login` | User login | None |
-| POST | `/api/auth/logout` | User logout | Required |
-| GET | `/api/auth/me` | Get current user | Required |
-
-### Charging Station Endpoints
-
-| Method | Endpoint | Description | Authentication |
-|--------|----------|-------------|----------------|
-| GET | `/api/charging-stations` | Get all stations | Required |
-| GET | `/api/charging-stations/:id` | Get station by ID | Required |
-| POST | `/api/charging-stations` | Create new station | Required |
-| PUT | `/api/charging-stations/:id` | Update station | Required |
-| DELETE | `/api/charging-stations/:id` | Delete station | Required |
-
-### Request/Response Examples
-
-#### Register User
+Run locally in development mode:
 
 ```bash
-curl -X POST http://localhost:3000/api/auth/register \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "John Doe",
-    "email": "john@example.com",
-    "password": "password123"
-  }'
-```
-
-#### Create Charging Station
-
-```bash
-curl -X POST http://localhost:3000/api/charging-stations \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer YOUR_JWT_TOKEN" \
-  -d '{
-    "name": "Downtown Charging Hub",
-    "latitude": 40.7128,
-    "longitude": -74.0060,
-    "status": "Active",
-    "powerOutput": 150,
-    "connectorType": "CCS"
-  }'
-```
-
-## Usage
-
-### Development Mode
-
-#### Start Backend Server
-
-```bash
+# Terminal 1 (Backend on http://localhost:5000)
 cd backend
 npm run dev
-```
 
-The backend server will start on `http://localhost:3000`
-
-#### Start Frontend Development Server
-
-```bash
+# Terminal 2 (Frontend on http://localhost:5173)
 cd frontend
 npm run dev
 ```
 
-The frontend application will be available at `http://localhost:5173`
+---
 
-### Production Build
+## API Reference
 
-#### Backend
+### Authentication (`/api/auth`)
 
-```bash
-cd backend
-npm run build
-npm start
-```
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/auth/register` | Public | Registers a user and issues an HTTP-only `token` cookie. |
+| `POST` | `/api/auth/login` | Public | Authenticates user credentials and sets `token` cookie. |
+| `GET` | `/api/auth/me` | `protect` | Returns authenticated user (`id`, `name`, `email`). |
+| `POST` | `/api/auth/logout` | `protect` | Clears `token` cookie. |
 
-#### Frontend
+### Charging Stations (`/api/charging-stations`)
 
-```bash
-cd frontend
-npm run build
-npm run preview
-```
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/charging-stations` | `protect` | Lists paginated stations filtered by search, status, power, connector, owner, or coordinates. |
+| `GET` | `/api/charging-stations/:id` | `protect` | Retrieves a single station by ID. |
+| `POST` | `/api/charging-stations` | `protect` | Creates a new charging station owned by the authenticated user. |
+| `PUT` | `/api/charging-stations/:id` | `protect` + owner | Updates a charging station owned by the authenticated user. |
+| `DELETE` | `/api/charging-stations/:id` | `protect` + owner | Deletes a charging station owned by the authenticated user. |
+| `POST` | `/api/charging-stations/seed` | Public | Seeds sample charging stations in local development. |
 
-## Deployment
+---
 
-### Backend Deployment (Render)
+## Screenshots
 
-1. **Create account** on Render
-2. **Connect GitHub repository**
-3. **Configure environment variables**
-4. **Set build command**: `npm run build`
-5. **Set start command**: `npm start`
-6. **Deploy**
+<table>
+  <tr>
+    <td align="center">
+      <a href="docs/images/home.png"><img src="docs/images/home.png" width="420" alt="Landing Page" /></a><br />
+      <strong>Landing Page</strong>
+    </td>
+    <td align="center">
+      <a href="docs/images/stations.png"><img src="docs/images/stations.png" width="420" alt="Interactive Station Map Explorer" /></a><br />
+      <strong>Interactive Station Map</strong>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <a href="docs/images/station-create.png"><img src="docs/images/station-create.png" width="420" alt="Create Charging Station Map Picker" /></a><br />
+      <strong>Create Charging Station</strong>
+    </td>
+    <td align="center">
+      <a href="docs/images/profile.png"><img src="docs/images/profile.png" width="420" alt="User Profile and Owned Stations" /></a><br />
+      <strong>Profile &amp; Owned Stations</strong>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <a href="docs/images/login.png"><img src="docs/images/login.png" width="420" alt="Login Screen" /></a><br />
+      <strong>Login</strong>
+    </td>
+    <td align="center">
+      <a href="docs/images/register.png"><img src="docs/images/register.png" width="420" alt="Registration Screen" /></a><br />
+      <strong>Register</strong>
+    </td>
+  </tr>
+</table>
 
-### Frontend Deployment (Vercel)
+| Screen | Asset Path | Description |
+| :--- | :--- | :--- |
+| Landing Page | [docs/images/home.png](docs/images/home.png) | Dark-mode hero section and platform metrics |
+| Station Explorer | [docs/images/stations.png](docs/images/stations.png) | Leaflet OpenStreetMap explorer with status/power/connector filters |
+| Create Station | [docs/images/station-create.png](docs/images/station-create.png) | Interactive map coordinate picker and station form |
+| User Profile | [docs/images/profile.png](docs/images/profile.png) | Personal station count summary and station management cards |
+| Login | [docs/images/login.png](docs/images/login.png) | User login view |
+| Register | [docs/images/register.png](docs/images/register.png) | Account creation view |
 
-1. **Install Vercel CLI**:
-   ```bash
-   npm install -g vercel
-   ```
-
-2. **Deploy**:
-   ```bash
-   cd frontend
-   vercel --prod
-   ```
-
-3. **Configure environment variables** in Vercel dashboard
-
-### API Testing
-
-Use the provided Postman collection or test with curl:
-
-```bash
-# Test health endpoint
-curl http://localhost:3000/api/health
-
-# Test authentication
-curl -X POST http://localhost:3000/api/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{"email":"test@example.com","password":"password123"}'
-```
-
-## Project Structure
-
-```
-E-Charge-Hub/
-├── backend/
-│   ├── src/
-│   │   ├── controllers/
-│   │   ├── middleware/
-│   │   ├── models/
-│   │   ├── routes/
-│   │   ├── services/
-│   │   ├── utils/
-│   │   └── server.ts
-│   ├── package.json
-│   └── tsconfig.json
-├── frontend/
-│   ├── public/
-│   ├── src/
-│   │   ├── components/
-│   │   ├── composables/
-│   │   ├── services/
-│   │   ├── stores/
-│   │   ├── types/
-│   │   ├── utils/
-│   │   └── views/
-│   ├── package.json
-│   └── vite.config.ts
-├── .gitignore
-├── README.md
-└── LICENSE
-```
-
-## Contributing
-
-We welcome contributions to E-Charge Hub! Please follow these guidelines:
-
-### Development Workflow
-
-1. **Fork the repository**
-2. **Create a feature branch**: `git checkout -b feature/your-feature-name`
-3. **Make your changes** following the coding standards
-4. **Write tests** for new functionality
-5. **Run the test suite**: `npm test`
-6. **Commit your changes**: `git commit -m "Add your feature"`
-7. **Push to your fork**: `git push origin feature/your-feature-name`
-8. **Create a Pull Request**
+---
 
 ## License
 
-This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
-
-## Support
-
-For support and questions:
-
-- **GitHub Issues**: [Create an issue](https://github.com/devendrasuryavanshi/E-Charge-Hub/issues)
-- **Email**: devendrasooryavanshee@gmail.com
----
-
-**Built with ❤️ by [Devendra Suryavanshi](https://github.com/devendrasuryavanshi)**
+This project is licensed under the MIT License. See [LICENSE](LICENSE) for full terms. Maintained by [Devendra Suryavanshi](https://github.com/itsdewendra).

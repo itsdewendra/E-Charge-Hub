@@ -22,7 +22,7 @@ export default {
         {
           name: 'Github',
           icon: Github,
-          url: 'https://github.com/devendrasuryavanshi'
+          url: 'https://github.com/itsdewendra'
         },
         {
           name: 'Twitter',

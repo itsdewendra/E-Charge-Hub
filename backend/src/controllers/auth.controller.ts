@@ -9,7 +9,7 @@ const maxAge = 7 * 24 * 60 * 60 * 1000;
 
 const generateToken = (user: IUser) => {
   const payload = {
-    id: user.id,
+    id: String(user._id),
     email: user.email,
   };
 
