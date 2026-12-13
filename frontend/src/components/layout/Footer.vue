@@ -32,7 +32,7 @@ export default {
         {
           name: 'LinkedIn',
           icon: Linkedin,
-          url: 'https://www.linkedin.com/in/devendrasuryavanshi'
+          url: 'https://www.linkedin.com/in/itsdewendra'
         },
         {
           name: 'Email',
